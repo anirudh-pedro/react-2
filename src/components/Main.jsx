@@ -48,7 +48,6 @@ const Main = () => {
     setRecipe('');
     setShowRecipe(true);
 
-    // List of free models to try
     const models = [
       'nousresearch/nous-capybara-7b:free',
       'huggingfaceh4/zephyr-7b-beta:free',
@@ -60,10 +59,14 @@ const Main = () => {
       try {
         console.log(`Trying model: ${model}`);
         
+        const apiKey = import.meta.env.VITE_OPENROUTER_API_KEY;
+        console.log('API Key exists:', !!apiKey);
+        console.log('API Key length:', apiKey ? apiKey.length : 0);
+        
         const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
           method: 'POST',
           headers: {
-            'Authorization': `Bearer ${import.meta.env.VITE_OPENROUTER_API_KEY || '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'}`,
+            'Authorization': `Bearer ${apiKey || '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'}`,
             'Content-Type': 'application/json',
             'HTTP-Referer': window.location.origin,
             'X-Title': 'Recipe Generator'
@@ -100,22 +103,37 @@ const Main = () => {
           if (data.choices && data.choices[0] && data.choices[0].message) {
             setRecipe(data.choices[0].message.content);
             setLoading(false);
-            return; // Success! Exit the function
+            return; 
           }
         } else {
           const errorText = await response.text();
           console.log(`Model ${model} failed:`, errorText);
-          continue; // Try next model
+          
+          if (response.status === 401) {
+            try {
+              const errorData = JSON.parse(errorText);
+              if (errorData.error && errorData.error.message === "User not found.") {
+                console.log('API authentication failed, falling back to demo recipe');
+                generateDemoRecipe();
+                return; 
+              }
+            } catch (parseError) {
+              console.log('API authentication failed, falling back to demo recipe');
+              generateDemoRecipe();
+              return;
+            }
+          }
+          
+          continue; 
         }
       } catch (err) {
         console.error(`Error with model ${model}:`, err);
-        continue; // Try next model
+        continue; 
       }
     }
 
-    // If we get here, all models failed
-    setError('Unable to generate recipe. All AI models are currently unavailable. Please try again later.');
-    setLoading(false);
+    console.log('All AI models failed, falling back to demo recipe');
+    generateDemoRecipe();
   }
 
   function generateDemoRecipe() {
@@ -123,7 +141,6 @@ const Main = () => {
     setError('');
     setShowRecipe(true);
     
-    // Simulate API delay
     setTimeout(() => {
       const demoRecipe = `🍝 **Delicious ${ingredients.join(' & ')} Pasta**
 
@@ -178,14 +195,11 @@ Enjoy your homemade creation! 🎉`;
 
   return (
     <div className="flex-1 overflow-hidden bg-gray-50">
-      {/* Single Container for All Content */}
       <div className="h-full flex flex-col">
         
-        {/* Main Content Section */}
         <div className="flex-1 overflow-y-auto">
           <div className="container mx-auto p-3 sm:p-4 md:p-6 lg:p-8 max-w-6xl">
             
-            {/* Ingredient Input Section */}
             <div className="bg-white rounded-xl sm:rounded-2xl shadow-lg border border-gray-200 mb-4 sm:mb-6 md:mb-8">
               <div className="bg-gray-800 text-white px-4 sm:px-6 md:px-8 py-4 sm:py-5 md:py-6 rounded-t-xl sm:rounded-t-2xl">
                 <h2 className="text-lg sm:text-xl font-semibold flex items-center gap-2 sm:gap-3">
@@ -196,7 +210,6 @@ Enjoy your homemade creation! 🎉`;
               </div>
               
               <div className="p-4 sm:p-6 md:p-8">
-                {/* Input Form */}
                 <form onSubmit={handleSubmit} className="mb-4 sm:mb-6">
                   <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
                     <input
@@ -214,7 +227,6 @@ Enjoy your homemade creation! 🎉`;
                   </div>
                 </form>
 
-                {/* Ingredients Display */}
                 {ingredients.length > 0 && (
                   <div className="space-y-4 sm:space-y-6">
                     <div className="flex items-center justify-between">
@@ -239,7 +251,6 @@ Enjoy your homemade creation! 🎉`;
                       )}
                     </div>
 
-                    {/* Action Buttons */}
                     <div className="flex flex-col gap-3 sm:gap-4 pt-3 sm:pt-4">
                       <button
                         onClick={generateRecipe}
@@ -263,7 +274,6 @@ Enjoy your homemade creation! 🎉`;
                   </div>
                 )}
 
-                {/* Error Message */}
                 {error && (
                   <div className="mt-4 sm:mt-6 bg-red-50 border-l-4 border-red-400 p-3 sm:p-4 rounded-lg">
                     <div className="flex items-center">
@@ -275,7 +285,6 @@ Enjoy your homemade creation! 🎉`;
               </div>
             </div>
 
-            {/* Recipe Display Section */}
             <div className="bg-white rounded-xl sm:rounded-2xl shadow-lg border border-gray-200">
               <div className="bg-gray-800 text-white px-4 sm:px-6 md:px-8 py-4 sm:py-5 md:py-6 rounded-t-xl sm:rounded-t-2xl">
                 <h2 className="text-lg sm:text-xl font-semibold flex items-center gap-2 sm:gap-3">
